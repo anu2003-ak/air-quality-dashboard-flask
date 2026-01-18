@@ -1,0 +1,43 @@
+body{
+    background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+    color: white;
+    font-family: 'Segoe UI', sans-serif;
+}
+
+h2,h4{
+    text-shadow: 1px 1px #000;
+}
+
+.dashboard-card{
+    background: rgba(255,255,255,0.95);
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.4);
+}
+
+.stat-box{
+    border-radius: 15px;
+    padding: 12px;
+    text-align: center;
+    font-weight: bold;
+    color: white;
+}
+
+.bg1{ background: linear-gradient(135deg,#ff512f,#dd2476); }
+.bg2{ background: linear-gradient(135deg,#36d1dc,#5b86e5); }
+.bg3{ background: linear-gradient(135deg,#f7971e,#ffd200); color:black; }
+.bg4{ background: linear-gradient(135deg,#11998e,#38ef7d); color:black; }
+.bg5{ background: linear-gradient(135deg,#8e2de2,#4a00e0); }
+.bg6{ background: linear-gradient(135deg,#ff416c,#ff4b2b); }
+
+.chart-card{
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 15px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.25);
+}
+
+.predict-btn{
+    border-radius: 30px;
+    font-weight: bold;
+}

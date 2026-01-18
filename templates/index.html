@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Air Quality Smart Dashboard</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <style>
+        #alertPopup{ animation: blink 1s infinite; }
+        @keyframes blink{ 0%{opacity:1;} 50%{opacity:0.4;} 100%{opacity:1;} }
+
+        .compare-box{ display:none; }
+    </style>
+</head>
+
+<body>
+
+<div class="container mt-4">
+
+    <h2 class="text-center mb-4">🌍 Smart Air Quality Monitoring Dashboard</h2>
+
+    <div class="dashboard-card" id="reportArea">
+
+        <!-- INPUT FORM -->
+        <form method="POST">
+
+            <div class="mb-3">
+                <label>Search City</label>
+                <input list="cities" id="citySelect" class="form-control"
+                       placeholder="Type city name..." onchange="fillCity(this.value)">
+
+                <datalist id="cities">
+                    <option value="Visakhapatnam">
+                    <option value="Hyderabad">
+                    <option value="Delhi">
+                    <option value="Mumbai">
+                    <option value="Chennai">
+                    <option value="Bangalore">
+                    <option value="Kolkata">
+                    <option value="Pune">
+                    <option value="Ahmedabad">
+                    <option value="Jaipur">
+                    <option value="Lucknow">
+                    <option value="Indore">
+                    <option value="Bhopal">
+                    <option value="Patna">
+                    <option value="Ranchi">
+                    <option value="Nagpur">
+                </datalist>
+            </div>
+
+            <div class="row">
+                <div class="col-md-2 mb-3"><input id="pm25" name="pm25" placeholder="PM2.5" class="form-control" required></div>
+                <div class="col-md-2 mb-3"><input id="pm10" name="pm10" placeholder="PM10" class="form-control" required></div>
+                <div class="col-md-2 mb-3"><input id="no2" name="no2" placeholder="NO2" class="form-control" required></div>
+                <div class="col-md-2 mb-3"><input id="co" name="co" placeholder="CO" class="form-control" required></div>
+                <div class="col-md-2 mb-3"><input id="temp" name="temp" placeholder="Temp" class="form-control" required></div>
+                <div class="col-md-2 mb-3"><input id="hum" name="hum" placeholder="Humidity" class="form-control" required></div>
+            </div>
+
+            <button class="btn btn-primary w-100 predict-btn">Predict Air Quality</button>
+
+            <button type="button" class="btn btn-outline-secondary w-100 mt-2" onclick="detectLocation()">
+                📍 Detect My Location
+            </button>
+        </form>
+
+        {% if result %}
+
+        <!-- RESULT -->
+        <div class="alert alert-{{status}} text-center mt-4 fs-5">{{ result }}</div>
+
+        {% if status != "success" %}
+        <div id="alertPopup" class="alert alert-danger text-center fw-bold mt-2">
+            🚨 HIGH POLLUTION ALERT — Take Precautions!
+        </div>
+        {% endif %}
+
+        <!-- PRECAUTIONS -->
+        <div class="mt-4 p-3 rounded bg-light shadow-sm">
+            <h5>🩺 Health Advice</h5>
+
+            {% if status == "success" %}
+            <ul class="text-success fw-semibold">
+                <li>Outdoor activities are safe</li>
+                <li>No mask required</li>
+                <li>Good day for walking & cycling</li>
+            </ul>
+            {% else %}
+            <ul class="text-danger fw-semibold">
+                <li>Wear N95 mask outdoors</li>
+                <li>Avoid jogging or exercise</li>
+                <li>Children & elders stay indoors</li>
+                <li>Use air purifiers if possible</li>
+            </ul>
+            {% endif %}
+        </div>
+
+        <!-- SUMMARY CARDS -->
+        <div class="row mt-4 text-center">
+            <div class="col-md-2 col-6 mb-3 stat-box bg1">PM2.5<br>{{pm25}}</div>
+            <div class="col-md-2 col-6 mb-3 stat-box bg2">PM10<br>{{pm10}}</div>
+            <div class="col-md-2 col-6 mb-3 stat-box bg3">NO2<br>{{no2}}</div>
+            <div class="col-md-2 col-6 mb-3 stat-box bg4">CO<br>{{co}}</div>
+            <div class="col-md-2 col-6 mb-3 stat-box bg5">Temp<br>{{temp}}</div>
+            <div class="col-md-2 col-6 mb-3 stat-box bg6">Hum<br>{{hum}}</div>
+        </div>
+
+        <!-- BAR CHART -->
+        <div class="chart-card mt-4">
+            <h6 class="text-center">📊 Pollutant Levels</h6>
+            <canvas id="barChart"></canvas>
+        </div>
+
+        <!-- PIE + LINE -->
+        <div class="row mt-4">
+            <div class="col-md-6 chart-card">
+                <h6 class="text-center">🥧 Pollution Sources</h6>
+                <canvas id="pieChart"></canvas>
+            </div>
+            <div class="col-md-6 chart-card">
+                <h6 class="text-center">📈 PM2.5 Trend</h6>
+                <canvas id="lineChart"></canvas>
+            </div>
+        </div>
+
+        <!-- COMPARE BUTTON -->
+        <div class="text-center mt-4">
+            <button class="btn btn-outline-dark" onclick="toggleCompare()">🔍 Compare with another city</button>
+        </div>
+
+        <!-- COMPARE INPUT -->
+        <div class="compare-box mt-3" id="compareBox">
+            <label>Compare City</label>
+            <input list="cities" class="form-control" placeholder="Select city to compare"
+                   onchange="compareCity(this.value)">
+        </div>
+
+        <!-- COMPARE CARDS -->
+        <div class="row mt-3 compare-box" id="compareCards">
+            <div class="col-md-6">
+                <div class="p-3 bg-light rounded shadow text-center">
+                    <h6>Your City</h6>
+                    <p>PM2.5: {{pm25}}</p>
+                    <p>PM10: {{pm10}}</p>
+                    <p>NO2: {{no2}}</p>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="p-3 bg-light rounded shadow text-center">
+                    <h6>Compare City</h6>
+                    <p id="c_pm25">PM2.5: --</p>
+                    <p id="c_pm10">PM10: --</p>
+                    <p id="c_no2">NO2: --</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- COMPARE CHART -->
+        <div class="chart-card mt-4 compare-box" id="compareChartBox">
+            <h6 class="text-center">🏙 City Comparison</h6>
+            <canvas id="compareChart"></canvas>
+        </div>
+
+        <button class="btn btn-success w-100 mt-4" onclick="downloadReport()">
+            📄 Download Report as PDF
+        </button>
+
+        {% endif %}
+
+    </div>
+</div>
+
+<script>
+{% if result %}
+const pm25={{pm25}}, pm10={{pm10}}, no2={{no2}}, co={{co}}, temp={{temp}}, hum={{hum}};
+
+// MAIN BAR
+new Chart(document.getElementById("barChart"),{
+ type:'bar',
+ data:{labels:['PM2.5','PM10','NO2','CO','Temp','Hum'],
+ datasets:[{label:'Current City', data:[pm25,pm10,no2,co,temp,hum], backgroundColor:'#36a2eb'}]}
+});
+
+// PIE
+new Chart(document.getElementById("pieChart"),{
+ type:'pie',
+ data:{labels:['Vehicles','Industry','Dust','Others'],
+ datasets:[{data:[40,30,20,10], backgroundColor:['#ff6384','#36a2eb','#ffce56','#4bc0c0']}]}
+});
+
+// LINE
+new Chart(document.getElementById("lineChart"),{
+ type:'line',
+ data:{labels:['T1','T2','T3','T4','T5'],
+ datasets:[{label:'PM2.5', data:[pm25-10,pm25-5,pm25,pm25+5,pm25+10], borderColor:'#ff6384'}]}
+});
+
+// LOCATION
+function detectLocation(){
+ alert("📍 Location detected! Please select your city manually for demo.");
+}
+
+// COMPARE
+function toggleCompare(){
+ document.getElementById("compareBox").style.display="block";
+}
+
+function compareCity(city){
+ let d=[60,90,50];
+ city=city.toLowerCase();
+ if(city.includes("delhi")) d=[180,220,100];
+ if(city.includes("hyd")) d=[90,120,60];
+ if(city.includes("vizag")) d=[45,70,30];
+
+ document.getElementById("compareCards").style.display="flex";
+ document.getElementById("compareChartBox").style.display="block";
+
+ document.getElementById("c_pm25").innerText="PM2.5: "+d[0];
+ document.getElementById("c_pm10").innerText="PM10: "+d[1];
+ document.getElementById("c_no2").innerText="NO2: "+d[2];
+
+ new Chart(document.getElementById("compareChart"),{
+  type:'bar',
+  data:{labels:['PM2.5','PM10','NO2'],
+  datasets:[
+   {label:'Your City', data:[pm25,pm10,no2], backgroundColor:'#36a2eb'},
+   {label:'Compare City', data:d, backgroundColor:'#ff6384'}
+  ]}
+ });
+}
+
+// PDF
+function downloadReport(){
+ html2pdf().from(document.getElementById("reportArea")).save("Air_Quality_Report.pdf");
+}
+
+// AUTO FILL
+function fillCity(city){
+ city=city.toLowerCase();
+ if(city.includes("vizag")){pm25.value=45;pm10.value=70;no2.value=30;co.value=0.7;temp.value=30;hum.value=70;}
+ else if(city.includes("hyd")){pm25.value=90;pm10.value=120;no2.value=60;co.value=1.2;temp.value=32;hum.value=60;}
+ else if(city.includes("delhi")){pm25.value=180;pm10.value=220;no2.value=100;co.value=2.0;temp.value=28;hum.value=55;}
+}
+{% endif %}
+</script>
+
+</body>
+</html>
